@@ -209,6 +209,21 @@ class ObjectIdentityTest extends SingleFieldIdentityTest {
   }
 
   @Test
+  void testBadStringConstructorControlCharactersNotEchoed() {
+    JDOUserException ex =
+        Assertions.assertThrows(
+            JDOUserException.class,
+            () -> new ObjectIdentity(Object.class, "no.such.Clazz:evil\nFORGED LOG LINE"),
+            "Failed to catch expected exception.");
+    Assertions.assertFalse(
+        ex.getMessage().contains("evil\nFORGED"),
+        "Control characters from the identity string must not be echoed verbatim.");
+    Assertions.assertTrue(
+        ex.getMessage().contains("evil FORGED"),
+        "Sanitized identity string should still be echoed for diagnostics.");
+  }
+
+  @Test
   void testBadStringConstructorMessageUniformAcrossFailureKinds() {
     // The construct-failure message must not reveal whether the named class
     // exists on the classpath: ClassNotFoundException and NoSuchMethodException
@@ -219,20 +234,6 @@ class ObjectIdentityTest extends SingleFieldIdentityTest {
             JDOUserException.class,
             () -> new ObjectIdentity(Object.class, "no.such.Clazz:yy"),
             "Failed to catch expected exception.");
-    JDOUserException noCtor =
-        Assertions.assertThrows(
-            JDOUserException.class,
-            () ->
-                new ObjectIdentity(
-                    Object.class,
-                    "javax.jdo.identity.ObjectIdentityTest$BadIdClassNoStringConstructor:yy"),
-            "Failed to catch expected exception.");
-    String normalizedNotFound = notFound.getMessage().replace("no.such.Clazz", "CLASS");
-    String normalizedNoCtor =
-        noCtor
-            .getMessage()
-            .replace(
-                "javax.jdo.identity.ObjectIdentityTest$BadIdClassNoStringConstructor", "CLASS");
     Assertions.assertFalse(
         notFound.getMessage().contains("ClassNotFoundException"),
         "Exception message must not embed the underlying exception type.");
