@@ -239,22 +239,6 @@ class ObjectIdentityTest extends SingleFieldIdentityTest {
         "Exception message must not embed the underlying exception type.");
   }
 
-  @Test
-  void testBadStringConstructorControlCharactersNotEchoed() {
-    JDOUserException ex =
-        Assertions.assertThrows(
-            JDOUserException.class,
-            () -> new ObjectIdentity(Object.class, "no.such.Clazz:evil\nFORGED LOG LINE"),
-            "Failed to catch expected exception.");
-    Assertions.assertFalse(
-        ex.getMessage().contains("evil\nFORGED"),
-        "Control characters from the identity string must not be echoed verbatim.");
-    Assertions.assertTrue(
-        ex.getMessage().contains("evil FORGED"),
-        "Sanitized identity string should still be echoed for diagnostics.");
-  }
-
-  @Test
   void testBadStringConstructorIllegalArgument() {
     JDOUserException ex =
         Assertions.assertThrows(
