@@ -494,7 +494,10 @@ class JDOHelperTest extends AbstractTest {
     Assertions.assertEquals(2, nesteds.length, "should have been 2 nested exceptions");
     for (int i = 0; i < nesteds.length; i++) {
       Throwable t = nesteds[i];
-      Assertions.assertInstanceOf(JDOUserException.class, t, "nested exception " + i + " should have been JDOUserException");
+      Assertions.assertInstanceOf(
+          JDOUserException.class,
+          t,
+          "nested exception " + i + " should have been JDOUserException");
     }
   }
 
