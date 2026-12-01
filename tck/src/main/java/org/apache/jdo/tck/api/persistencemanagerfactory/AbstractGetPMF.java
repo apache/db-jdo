@@ -63,7 +63,9 @@ abstract class AbstractGetPMF extends JDO_Test {
    * resource contains valid JDO properties.
    */
   protected static final String jndiName =
-      validPropertiesFile.substring(0, validPropertiesFile.lastIndexOf(File.separatorChar) + 1)
+      "java:"
+          + validPropertiesFile.substring(
+              0, validPropertiesFile.lastIndexOf(File.separatorChar) + 1)
           + "pmf.ser";
 
   /**
