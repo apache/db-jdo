@@ -234,11 +234,9 @@ class ObjectIdentityTest extends SingleFieldIdentityTest {
   }
 
   @Test
-  void testBadStringConstructorMessageUniformAcrossFailureKinds() {
-    // The construct-failure message must not reveal whether the named class
-    // exists on the classpath: ClassNotFoundException and NoSuchMethodException
-    // must produce the same text (modulo the echoed class name). The original
-    // exception remains available as the nested exception.
+  void testFailureDoesNotIncludeClassNotFoundException() {
+    // The construct-failure message must not reveal whether the named class exists on the
+    // classpath.The original exception remains available as the nested exception.
     JDOUserException notFound =
         Assertions.assertThrows(
             JDOUserException.class,
