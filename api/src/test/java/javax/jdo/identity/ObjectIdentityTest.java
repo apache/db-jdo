@@ -35,12 +35,16 @@ import javax.jdo.JDOFatalInternalException;
 import javax.jdo.JDONullIdentityException;
 import javax.jdo.JDOUserException;
 import javax.jdo.LegacyJava;
+import javax.jdo.spi.I18NHelper;
 import javax.jdo.spi.JDOImplHelper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /** */
 class ObjectIdentityTest extends SingleFieldIdentityTest {
+
+  /** The Internationalization message helper. */
+  private static final I18NHelper msg = I18NHelper.getInstance("javax.jdo.Bundle"); // NOI18N
 
   /** The JDOImplHelper instance used for Date formatting. */
   private static final JDOImplHelper helper = doPrivileged(JDOImplHelper::getInstance);
@@ -172,6 +176,107 @@ class ObjectIdentityTest extends SingleFieldIdentityTest {
         JDOUserException.class,
         () -> new ObjectIdentity(Object.class, "javax.jdo.identity.ObjectIdentityTest$IdClass:yy"),
         "Failed to catch expected JDOUserException.");
+  }
+
+  @Test
+  void testBadStringConstructorBadClassName() {
+    JDOUserException ex =
+        Assertions.assertThrows(
+            JDOUserException.class,
+            () -> new ObjectIdentity(Object.class, "xx:yy"),
+            "Failed to catch expected ClassNotFoundException.");
+    validateNestedException(ex, ClassNotFoundException.class);
+  }
+
+  @Test
+  void testBadStringConstructorNoStringConstructor() {
+    registerIdClasses();
+    JDOUserException ex =
+        Assertions.assertThrows(
+            JDOUserException.class,
+            () ->
+                new ObjectIdentity(
+                    Object.class,
+                    "javax.jdo.identity.ObjectIdentityTest$BadIdClassNoStringConstructor:yy"),
+            "Failed to catch expected NoSuchMethodException.");
+    validateNestedException(ex, NoSuchMethodException.class);
+  }
+
+  @Test
+  void testBadStringConstructorNoPublicStringConstructor() {
+    registerIdClasses();
+    JDOUserException ex =
+        Assertions.assertThrows(
+            JDOUserException.class,
+            () ->
+                new ObjectIdentity(
+                    Object.class,
+                    "javax.jdo.identity.ObjectIdentityTest$BadIdClassNoPublicStringConstructor:yy"),
+            "Failed to catch expected NoSuchMethodException.");
+    validateNestedException(ex, NoSuchMethodException.class);
+  }
+
+  @Test
+  void testBadStringConstructorMessageUniformAcrossFailureKinds() {
+    // The construct-failure message must not reveal whether the named class
+    // exists on the classpath: ClassNotFoundException and NoSuchMethodException
+    // must produce the same text (modulo the echoed class name). The original
+    // exception remains available as the nested exception.
+    registerIdClasses();
+    JDOUserException notFound =
+        Assertions.assertThrows(
+            JDOUserException.class,
+            () -> new ObjectIdentity(Object.class, "no.such.Clazz:yy"),
+            "Failed to catch expected exception.");
+    JDOUserException noCtor =
+        Assertions.assertThrows(
+            JDOUserException.class,
+            () ->
+                new ObjectIdentity(
+                    Object.class,
+                    "javax.jdo.identity.ObjectIdentityTest$BadIdClassNoStringConstructor:yy"),
+            "Failed to catch expected exception.");
+    String normalizedNotFound = notFound.getMessage().replace("no.such.Clazz", "CLASS");
+    String normalizedNoCtor =
+        noCtor
+            .getMessage()
+            .replace(
+                "javax.jdo.identity.ObjectIdentityTest$BadIdClassNoStringConstructor", "CLASS");
+    Assertions.assertEquals(
+        normalizedNotFound,
+        normalizedNoCtor,
+        "Exception message must not distinguish failure kinds (classpath oracle).");
+    Assertions.assertFalse(
+        notFound.getMessage().contains("ClassNotFoundException"),
+        "Exception message must not embed the underlying exception type.");
+  }
+
+  @Test
+  void testBadStringConstructorControlCharactersNotEchoed() {
+    JDOUserException ex =
+        Assertions.assertThrows(
+            JDOUserException.class,
+            () -> new ObjectIdentity(Object.class, "no.such.Clazz:evil\nFORGED LOG LINE"),
+            "Failed to catch expected exception.");
+    Assertions.assertFalse(
+        ex.getMessage().contains("evil\nFORGED"),
+        "Control characters from the identity string must not be echoed verbatim.");
+    Assertions.assertTrue(
+        ex.getMessage().contains("evil FORGED"),
+        "Sanitized identity string should still be echoed for diagnostics.");
+  }
+
+  @Test
+  void testBadStringConstructorIllegalArgument() {
+    registerIdClasses();
+    JDOUserException ex =
+        Assertions.assertThrows(
+            JDOUserException.class,
+            () ->
+                new ObjectIdentity(
+                    Object.class, "javax.jdo.identity.ObjectIdentityTest$IdClass:yy"),
+            "Failed to catch expected InvocationTargetException.");
+    validateNestedException(ex, NumberFormatException.class);
   }
 
   @Test
@@ -463,5 +568,49 @@ class ObjectIdentityTest extends SingleFieldIdentityTest {
 
   public static class BadIdClassNoPublicStringConstructor {
     private BadIdClassNoPublicStringConstructor(String str) {}
+  }
+
+  private static void registerIdClasses() {
+    helper.registerStringConstructor(
+        BadIdClassNoStringConstructor.class,
+        s -> {
+          throw new JDOUserException(
+              msg.msg(
+                  "EXC_ObjectIdentityStringConstruction", // NOI18N
+                  new Object[] {
+                    "",
+                    JDOImplHelper.sanitized(
+                        "javax.jdo.identity.ObjectIdentityTest$BadIdClassNoStringConstructor"),
+                    JDOImplHelper.sanitized(s)
+                  }),
+              new NoSuchMethodException(
+                  "BadIdClassNoStringConstructor does not have a string constructor"));
+        });
+    helper.registerStringConstructor(
+        BadIdClassNoPublicStringConstructor.class,
+        s -> {
+          throw new JDOUserException(
+              msg.msg(
+                  "EXC_ObjectIdentityStringConstruction", // NOI18N
+                  new Object[] {
+                    "",
+                    JDOImplHelper.sanitized(
+                        "javax.jdo.identity.ObjectIdentityTest$BadIdClassNoPublicStringConstructor"),
+                    JDOImplHelper.sanitized(s)
+                  }),
+              new NoSuchMethodException(
+                  "BadIdClassNoPublicStringConstructor does not have a public string constructor"));
+        });
+    helper.registerStringConstructor(
+        IdClass.class,
+        s -> {
+          try {
+            return new IdClass(s);
+          } catch (Exception ex) {
+            throw new JDOUserException(
+                "An exception was thrown during construction of the IdClass instance.",
+                ex); // NOI18N
+          }
+        });
   }
 }
